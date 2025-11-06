@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>UV-PRO Monitor</title>
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { background: linear-gradient(#87CEEB, #FFD700); font-family: Arial; text-align:center; padding:20px; }
+    .container { max-width:400px; margin:0 auto; padding:20px; background:rgba(255,255,255,0.9); border-radius:20px; box-shadow:0 10px 30px rgba(0,0,0,0.3); }
+    .sol { width:180px; height:180px; background:radial-gradient(#FFD700,#FF8C00); border-radius:50%; margin:20px auto; box-shadow:0 0 40px #FFA500; animation:pulse 2s infinite; }
+    @keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.1)} }
+    #uv { font-size:2.8em; color:#FF4500; font-weight:bold; margin:15px 0; }
+    #nivel { font-size:1.8em; color:#333; margin:10px 0; }
+    .botones button { margin:10px; padding:15px 30px; background:#FF4500; color:white; border:none; border-radius:50px; font-weight:bold; font-size:1.2em; cursor:pointer; }
+    .botones button:hover { background:#CC3700; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="sol" id="sol"></div>
+    <div id="uv">Cargando UV...</div>
+    <div id="nivel">---</div>
+    <div class="botones">
+      <button onclick="voz()">Hablar</button>
+      <button onclick="whatsapp()">WhatsApp</button>
+    </div>
+  </div>
+
+  <script>
+    const IP_ESP = "192.168.4.1";
+
+    function actualizarPantalla(data) {
+      document.getElementById('uv').textContent = data.uv + ' mW/cm²';
+      let nivel = ''; let colorSol = '';
+      if (data.uv > 11) { nivel = 'EXTREMO'; colorSol = '#FF0000'; }
+      else if (data.uv > 8) { nivel = 'MUY ALTO'; colorSol = '#FF4500'; }
+      else if (data.uv > 6) { nivel = 'ALTO'; colorSol = '#FF8C00'; }
+      else if (data.uv > 3) { nivel = 'MODERADO'; colorSol = '#FFD700'; }
+      else { nivel = 'BAJO'; colorSol = '#90EE90'; }
+      document.getElementById('nivel').textContent = nivel;
+      document.getElementById('sol').style.boxShadow = `0 0 80px ${colorSol}`;
+    }
+
+    function getUV() {
+      fetch('https://no-existe.local')
+        .catch(() => fetch(`http://${IP_ESP}/uv`))
+        .then(r => r.json())
+        .then(actualizarPantalla)
+        .catch(() => {
+          document.getElementById('uv').textContent = "Conecta a UV-NUEVO";
+          document.getElementById('nivel').textContent = "WiFi: 12345678";
+        });
+    }
+
+    function voz() {
+      fetch(`http://${IP_ESP}/uv`).then(r=>r.json()).then(d=>{
+        let msg = d.uv > 8 ? '¡Radiación EXTREMA! Ponte bloqueador YA!' : 
+                  d.uv > 5 ? '¡UV alto! Usa protector solar.' : 'UV moderada, todo bien.';
+        let u = new SpeechSynthesisUtterance(msg); u.lang = 'es-ES'; speechSynthesis.speak(u);
+      });
+    }
+
+    function whatsapp() {
+      fetch(`http://${IP_ESP}/uv`).then(r=>r.json()).then(d=>{
+        let msg = `Mamá, el UV está en ${d.uv} mW/cm². ¡Cuidado! ☀️`;
+        let num = '593984001305';
+        open(`https://wa.me/${num}?text=${encodeURIComponent(msg)}`, '_blank');
+      });
+    }
+
+    setInterval(getUV, 3000); getUV();
+  </script>
+</body>
+</html>
